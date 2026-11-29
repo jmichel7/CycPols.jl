@@ -1,23 +1,16 @@
 # auto-generated tests from julia-repl docstrings
 using Test, CycPols
-function mytest(file::String,src::String,man::String)
-  println(file," ",src)
-  omit=src[end]==';'
-  src=replace(src,"\\\\"=>"\\")
-  exec=repr(MIME("text/plain"),eval(Meta.parse(src)),context=:limit=>true)
-  if omit exec="nothing" end
-  exec=replace(exec,r" *(\n|$)"s=>s"\1")
-  exec=replace(exec,r"\n$"s=>"")
-  man=replace(man,r" *(\n|$)"s=>s"\1")
-  man=replace(man,r"\n$"s=>"")
-  i=1
-  while i<=lastindex(exec) && i<=lastindex(man) && exec[i]==man[i]
-    i=nextind(exec,i)
-  end
-  if exec!=man 
-    print("exec=$(repr(exec[i:end]))\nmanl=$(repr(man[i:end]))\n")
-  end
-  exec==man
+function mytest(file::String,cmd::String,man::String)
+  println(file," ",cmd)
+  exec=repr(MIME("text/plain"),eval(Meta.parse(cmd)),context=:limit=>true)
+  if endswith(cmd,";") return true end
+  exec=replace(exec,r"\s*$"m=>"",r"\s*$"s=>"",r"^\s*"=>"")
+  if exec==man return true end
+  inds=collect(eachindex(exec))
+  i=findfirst(i->i<=lastindex(man) && exec[i]!=man[i],inds)
+  if i==nothing i=ncodeunits(man)+1 else i=inds[i] end
+  print("exec=$(repr(exec[i:end]))\nmanl=$(repr(man[i:end]))\n")
+  false
 end
 @testset "CycPols.jl" verbose=true begin
 @test mytest("CycPols.jl","using LaurentPolynomials","nothing")
@@ -29,6 +22,7 @@ end
 @test mytest("CycPols.jl","valuation(p)","0")
 @test mytest("CycPols.jl","degree(p)","25")
 @test mytest("CycPols.jl","lcm(p,CycPol(q^3-1))","(q-2)Φ₁Φ₂Φ₃Φ₂₃")
+@test mytest("CycPols.jl","print(p)","nothing")
 @test mytest("CycPols.jl","subs(p,Pol()^-1)","(2-q⁻¹)q⁻²⁴Φ₁Φ₂Φ₂₃")
 @test mytest("CycPols.jl","using CyclotomicNumbers","nothing")
 @test mytest("CycPols.jl","subs(p,Pol([E(2)],1))","(-q-2)Φ₁Φ₂Φ₄₆")
@@ -41,5 +35,8 @@ end
 @test mytest("CycPols.jl","cyclotomic_polynomial(5)","Pol{Int64}: q⁴+q³+q²+q+1")
 @test mytest("CycPols.jl","cyclotomic_polynomial(24)","Pol{Int64}: q⁸-q⁴+1")
 @test mytest("CycPols.jl","@Pol q;CycPol(3*q^3-3q)","3qΦ₁Φ₂")
+@test mytest("CycPols.jl","p=CycPol(Pol()^2-1)","Φ₁Φ₂")
+@test mytest("CycPols.jl","subs(p,Pol([E(3)],1))","ζ₃²Φ″₃Φ′₆")
+@test mytest("CycPols.jl","subs(p,Pol()^2)","Φ₁Φ₂Φ₄")
 end
 include("cycpols-properties.jl")

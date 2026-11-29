@@ -48,11 +48,9 @@ julia> degree(p)
 
 julia> lcm(p,CycPol(q^3-1)) # lcm is fast between CycPols
 (q-2)Φ₁Φ₂Φ₃Φ₂₃
-```
 
-```julia-rep1
 julia> print(p)
-CycPol(Pol([-2, 1]),0,(1,0),(2,0),(23,0)) # a format which can be read in Julia
+\u200BCycPol(Pol([-2, 1]),0,(1,0),(2,0),(23,0)) # a format which can be read in Julia
 ```
 Evaluating  a `CycPol` at some `Pol` value  gives in general a `Pol`. There
 are  exceptions  where  we  can  keep  the  value a `CycPol`: evaluating at
