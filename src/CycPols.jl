@@ -136,7 +136,7 @@ Base.numerator(p::Pol{Cyc{T}}) where T<:Integer =p
 # next function is sometimes much faster than p(x)
 (p::Pol)(x::Root1)=transpose(p.c)*x.^(p.v:degree(p))
 (p::Pol{C})(x::Root1) where C<:Cyc =
-  CyclotomicNumbers.eval_at_root(p.c,x;firstdegree=p.v)
+  CyclotomicNumbers.evalPolRoot1(p.c,x;firstdegree=p.v)
 CyclotomicNumbers.conductor(x::Pol)=lcm(conductor.(coefficients(x)))
 #------------- end of useful piracy ----------
 
