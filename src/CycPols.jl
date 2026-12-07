@@ -399,6 +399,12 @@ end
 # fields to test first: all n such that totient(n)<=12 except 11,13,22,26
 const tested=[1,2,4,3,6,8,12,5,10,9,18,7,14,24,16,20,15,30,36,28,21,42]
 
+function bounds_product(l::Vector{Vector{Int}},d::Int)
+  p=filter(x->l[1][x]<=d,eachindex(l[1]))
+  if length(l)==1 return map(x->[x],p) end
+  reduce(vcat,map(i->vcat.([i],bounds_product(l[2:end],div(d,l[1][i]))),p))
+end
+
 # list of i such that φ(i)/φ(i∩ conductor))≤d, so a polynomial of
 # degree ≤d with coeffs in Q(ζ_conductor) could have roots power of ζᵢ
 function bounds(conductor::Int,d::Int)::Vector{Int}
@@ -415,15 +421,48 @@ function bounds(conductor::Int,d::Int)::Vector{Int}
     push!(t,tp)
     push!(t1,p.^(eachindex(tp).-1))
   end
-  function produ(l::Vector{Vector{Int}},d::Int)
-    p=filter(x->l[1][x]<=d,eachindex(l[1]))
-    if length(l)==1 return map(x->[x],p) end
-    reduce(vcat,map(i->vcat.([i],produ(l[2:end],div(d,l[1][i]))),p))
-  end
-  p=[prod(getindex.(t1,l)) for l in produ(t,d)]
+  p=[prod(getindex.(t1,l)) for l in bounds_product(t,d)]
   p=union(divisors.(p)...)
   p=setdiff(p,tested)
   sort(p,by=x->x/length(divisors(x)))
+end
+
+# find factors Phi_i
+function testcyc(p,vcyc,c::Int,trace::Bool)
+  if trace print("Φ",c) end
+  found=false
+  while true
+    np,r=pseudodiv(p,cyclotomic_polynomial(c))
+    if iszero(r)
+      append!(vcyc,[j//c=>1 for j in (c==1 ? [0] : prime_residues(c))])
+      p=(np[begin] isa Cyc) ? np : Pol(coefficients(np)) # why?
+      if trace print("(d°$(degree(p))c$(conductor(p)))") end
+      found=true
+    else break
+    end
+  end
+  p,found
+end
+
+# find other primitive i-th roots of unity
+function testall(p,vcyc,i::Int,::Type{T},trace::Bool)where T
+  if T<:Integer return p,false end # cannot have partial product
+  found=false
+  to_test=prime_residues(i)
+  while true
+    to_test=let p=p
+      filter(r->iszero(p(E(i,r))),to_test)
+    end
+    if isempty(to_test)
+      if trace print("ζ",i) end
+      return p,found
+    end
+    found=true
+    p=exactdiv(p,prod(r->Pol([-E(i,r),1],0),to_test))
+    append!(vcyc,to_test.//i.=>1)
+    if trace print("[d°$(degree(p))c$(conductor(p)),$i:",join(to_test,","),"]") end
+    if degree(p)<div(totient(i),totient(gcd(i,conductor(p)))) return p,found end
+  end
 end
 
 """
@@ -451,46 +490,10 @@ function CycPol(p::Pol{T};trace=false)where T
   if denominator(p)==1 p=numerator(p) end
   vcyc=Pair{Rational{Int},Int}[]
 
-  # find factors Phi_i
-  function testcyc(c::Int)
-    if trace print("Φ",c) end
-    found=false
-    while true
-      np,r=pseudodiv(p,cyclotomic_polynomial(c))
-      if iszero(r) 
-        append!(vcyc,[j//c=>1 for j in (c==1 ? [0] : prime_residues(c))])
-        p=(np[begin] isa Cyc) ? np : Pol(coefficients(np)) # why?
-        if trace print("(d°$(degree(p))c$(conductor(p)))") end
-        found=true
-      else break
-      end
-    end
-    found
-  end
-
-  # find other primitive i-th roots of unity
-  function testall(i::Int)
-    if T<:Integer return false end # cannot have partial product
-    found=false
-    to_test=prime_residues(i)
-    while true 
-      to_test=filter(r->iszero(p(E(i,r))),to_test)
-      if isempty(to_test) 
-        if trace print("ζ",i) end
-        return found
-      end
-      found=true
-      p=exactdiv(p,prod(r->Pol([-E(i,r),1],0),to_test))
-      append!(vcyc,to_test.//i.=>1)
-      if trace print("[d°$(degree(p))c$(conductor(p)),$i:",join(to_test,","),"]") end
-      if degree(p)<div(totient(i),totient(gcd(i,conductor(p)))) return found end
-    end
-  end
-
   # first try commonly occuring fields
-  for i in tested 
-    if degree(p)>=totient(i) testcyc(i) end
-    if degree(p)>0 testall(i) end
+  for i in tested
+    if degree(p)>=totient(i) p,_=testcyc(p,vcyc,i,trace) end
+    if degree(p)>0 p,_=testall(p,vcyc,i,T,trace) end
     if degree(p)==0 return CycPol(coeff,val,ModuleElt(vcyc)) end
   end
   
@@ -502,9 +505,10 @@ function CycPol(p::Pol{T};trace=false)where T
   i=1
   while i<=length(try_) 
 #   push!(tested,try_[i])
-    found=if cond==1 # All factors are Phi_i
-         testcyc(try_[i])
-    else testall(try_[i])
+    if cond==1 # All factors are Phi_i
+      p,found=testcyc(p,vcyc,try_[i],trace)
+    else
+      p,found=testall(p,vcyc,try_[i],T,trace)
     end
     if found  
       cond=(p[begin] isa Cyc) ? conductor(p) : 1
